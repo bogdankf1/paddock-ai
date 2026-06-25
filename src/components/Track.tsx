@@ -26,6 +26,7 @@ const FIT_H = 600;
 const LAP_SECONDS = 28;
 const BLINK_RATE = 8; // warning-light pulse speed (~1.3 Hz)
 const LIGHT_OFFSET = 20; // warning light hovers this many px above the car
+const ERROR_LIMP_FACTOR = 0.5; // errored cars limp back to the pit at half pace
 const PIT_T = 0.0;
 const ASPHALT_WIDTH = 28;
 const KERB_WIDTH = 32;
@@ -170,7 +171,8 @@ function Car({
           wobbleRef.current = 0;
         }
       } else {
-        const speedFactor = Math.min(1, d * 4 + 0.2);
+        const limp = agentState === "ERROR" ? ERROR_LIMP_FACTOR : 1;
+        const speedFactor = Math.min(1, d * 4 + 0.2) * limp;
         tRef.current = (tRef.current + baseSpeed * speedFactor * dt) % 1;
         wobbleRef.current = 0;
       }
@@ -181,9 +183,12 @@ function Car({
 
     const g = graphicsRef.current;
     if (!g) return;
-    const inPit = agentState === "IDLE" || agentState === "PLANNING";
-    const perpDx = inPit ? Math.cos(angle + Math.PI / 2) * slotOffset : 0;
-    const perpDy = inPit ? Math.sin(angle + Math.PI / 2) * slotOffset : 0;
+    const parked =
+      agentState === "IDLE" ||
+      agentState === "PLANNING" ||
+      agentState === "ERROR";
+    const perpDx = parked ? Math.cos(angle + Math.PI / 2) * slotOffset : 0;
+    const perpDy = parked ? Math.sin(angle + Math.PI / 2) * slotOffset : 0;
     const wobble =
       agentState === "PLANNING" ? Math.sin(wobbleRef.current * 6) * 0.04 : 0;
     g.x = x + perpDx;
@@ -193,11 +198,12 @@ function Car({
     const light = lightRef.current;
     if (light) {
       const fuelLow = freeDriving && isFuelWarning(tokensUsed, tankCapacity);
-      if (fuelLow) {
+      const hazard = agentState === "ERROR";
+      if (fuelLow || hazard) {
         const blinkAlpha =
           0.25 + 0.75 * (0.5 + 0.5 * Math.sin(blinkRef.current * BLINK_RATE));
         light.visible = true;
-        light.tint = 0xf59e0b; // amber
+        light.tint = fuelLow ? 0xf59e0b : 0xef4444; // amber fuel / red hazard
         light.alpha = blinkAlpha;
         light.x = x + perpDx;
         light.y = y + perpDy - LIGHT_OFFSET;
