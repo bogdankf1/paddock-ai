@@ -3,6 +3,7 @@ import { Application, extend, useTick } from "@pixi/react";
 import { Container, Graphics, type FederatedPointerEvent } from "pixi.js";
 import type { ClaudeModel } from "../lib/claude";
 import { spaPath, type PathSampler } from "../lib/path";
+import { advanceSpeed, initialSpeedState } from "../lib/carSpeed";
 import {
   selectAgent,
   useAgentList,
@@ -125,11 +126,13 @@ function Car({
   const tRef = useRef(PIT_T);
   const angleRef = useRef(0);
   const wobbleRef = useRef(0);
+  const speedStateRef = useRef(initialSpeedState());
 
   const slotOffset = useMemo(() => pitOffsetFor(agent.index), [agent.index]);
   const family = modelFamily(agent.model ?? agent.requestedModel);
   const color = carTint(agent.color, agent.agentState);
   const agentState = agent.agentState;
+  const activeTool = agent.activeTool;
 
   useTick(({ deltaMS }) => {
     const dt = deltaMS / 1000;
@@ -138,9 +141,17 @@ function Car({
       agentState === "EXECUTING" || agentState === "COMPLETE";
 
     if (freeDriving) {
-      tRef.current = (tRef.current + baseSpeed * dt) % 1;
+      speedStateRef.current = advanceSpeed(
+        speedStateRef.current,
+        activeTool,
+        dt,
+      );
+      tRef.current =
+        (tRef.current + baseSpeed * speedStateRef.current.factor * dt) % 1;
       wobbleRef.current = 0;
     } else {
+      // Off track (pit/coast): reset so the next out-lap starts at cruise.
+      speedStateRef.current = initialSpeedState();
       const d = forwardDistance(tRef.current, PIT_T);
       if (d < 0.0015 || d > 0.9985) {
         tRef.current = PIT_T;
