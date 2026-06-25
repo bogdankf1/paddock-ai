@@ -25,6 +25,7 @@ const FIT_W = 1080;
 const FIT_H = 600;
 const LAP_SECONDS = 28;
 const BLINK_RATE = 8; // warning-light pulse speed (~1.3 Hz)
+const LIGHT_OFFSET = 20; // warning light hovers this many px above the car
 const PIT_T = 0.0;
 const ASPHALT_WIDTH = 28;
 const KERB_WIDTH = 32;
@@ -189,17 +190,17 @@ function Car({
     g.y = y + perpDy;
     g.rotation = angleRef.current + wobble;
 
-    const blinkAlpha =
-      0.25 + 0.75 * (0.5 + 0.5 * Math.sin(blinkRef.current * BLINK_RATE));
     const light = lightRef.current;
     if (light) {
       const fuelLow = freeDriving && isFuelWarning(tokensUsed, tankCapacity);
       if (fuelLow) {
+        const blinkAlpha =
+          0.25 + 0.75 * (0.5 + 0.5 * Math.sin(blinkRef.current * BLINK_RATE));
         light.visible = true;
         light.tint = 0xf59e0b; // amber
         light.alpha = blinkAlpha;
         light.x = x + perpDx;
-        light.y = y + perpDy;
+        light.y = y + perpDy - LIGHT_OFFSET;
       } else {
         light.visible = false;
       }
