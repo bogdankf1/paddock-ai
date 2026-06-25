@@ -6,7 +6,7 @@ export const FUEL_MIN_FACTOR = 0.45; // slowest the car gets on an empty tank
 
 // Remaining fuel as a fraction of the tank, clamped to [0, 1].
 export function fuelFraction(tokensUsed: number, tankCapacity: number): number {
-  if (tankCapacity <= 0) return 1;
+  if (tankCapacity <= 0) return 1; // treat unknown/unconfigured tank as full
   const f = 1 - tokensUsed / tankCapacity;
   return Math.max(0, Math.min(1, f));
 }

@@ -18,6 +18,7 @@ describe("fuelFraction", () => {
   it("clamps to 0 at empty and beyond", () => {
     expect(fuelFraction(TANK, TANK)).toBe(0);
     expect(fuelFraction(TANK * 2, TANK)).toBe(0);
+    expect(fuelFraction(-1, TANK)).toBe(1); // negative tokens = over-full -> treat as full
   });
 
   it("returns 1 (full) for a non-positive tank", () => {
@@ -56,5 +57,6 @@ describe("isFuelWarning", () => {
 
   it("is true below the threshold", () => {
     expect(isFuelWarning(TANK * 0.9, TANK)).toBe(true); // 10% fuel
+    expect(isFuelWarning(TANK * (1 - FUEL_WARN_FRACTION) + 1, TANK)).toBe(true); // one token below threshold
   });
 });
