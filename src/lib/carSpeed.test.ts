@@ -11,12 +11,15 @@ describe("speedFactorForTool", () => {
     expect(speedFactorForTool("Read")).toBe(SPEED_SLOW);
     expect(speedFactorForTool("Grep")).toBe(SPEED_SLOW);
     expect(speedFactorForTool("WebFetch")).toBe(SPEED_SLOW);
+    expect(speedFactorForTool("Glob")).toBe(SPEED_SLOW);
+    expect(speedFactorForTool("WebSearch")).toBe(SPEED_SLOW);
   });
 
   it("returns the fast factor for write/edit tools", () => {
     expect(speedFactorForTool("Write")).toBe(SPEED_FAST);
     expect(speedFactorForTool("Edit")).toBe(SPEED_FAST);
     expect(speedFactorForTool("MultiEdit")).toBe(SPEED_FAST);
+    expect(speedFactorForTool("NotebookEdit")).toBe(SPEED_FAST);
   });
 
   it("returns cruise for bash, unknown tools, and null", () => {
