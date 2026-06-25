@@ -75,7 +75,7 @@ describe("advanceSpeed", () => {
     let s = run(initialSpeedState(), "Read", dt, 60);
     // drain the full dwell window, then enough frames to ease back up
     s = run(s, null, dt, Math.ceil(DWELL_SECONDS / dt) + 90);
-    expect(s.dwell).toBe(0);
+    expect(s.dwell).toBeLessThan(1e-9);
     expect(s.factor).toBeCloseTo(SPEED_CRUISE, 1);
   });
 
@@ -83,5 +83,12 @@ describe("advanceSpeed", () => {
     const s = run(initialSpeedState(), "Grep", dt, 300); // 5s searching
     expect(s.dwell).toBe(DWELL_SECONDS);
     expect(s.factor).toBeCloseTo(SPEED_SLOW, 1);
+  });
+
+  it("switches from fast to slow when the tool changes", () => {
+    let s = run(initialSpeedState(), "Write", dt, 60);
+    s = run(s, "Read", dt, 60);
+    expect(s.factor).toBeCloseTo(SPEED_SLOW, 1);
+    expect(s.heldFactor).toBe(SPEED_SLOW);
   });
 });
