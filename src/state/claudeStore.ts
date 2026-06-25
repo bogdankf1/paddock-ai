@@ -344,7 +344,8 @@ function deriveLightTransitions(
     } else if (type === "PostToolUse") {
       out.activeTool = null;
     } else if (type === "result") {
-      out.agentState = "COMPLETE";
+      const success = Boolean(p?.success ?? (p?.is_error ? false : true));
+      out.agentState = success ? "COMPLETE" : "ERROR";
     }
   }
 
@@ -449,9 +450,13 @@ function applyLifecycle(lc: ClaudeLifecycle) {
       const ok = (lc.exit_code ?? 0) === 0;
       updateAgent(agentId, (a) => ({
         ...a,
-        status: ok ? "idle" : "error",
+        status: ok && a.agentState !== "ERROR" ? "idle" : "error",
         agentState:
-          a.agentState === "COMPLETE" || ok ? "COMPLETE" : "ERROR",
+          a.agentState === "ERROR"
+            ? "ERROR"
+            : a.agentState === "COMPLETE" || ok
+              ? "COMPLETE"
+              : "ERROR",
         exitCode: lc.exit_code,
         activeTool: null,
       }));
