@@ -4,6 +4,7 @@ import { Container, Graphics, type FederatedPointerEvent } from "pixi.js";
 import type { ClaudeModel } from "../lib/claude";
 import { spaPath, type PathSampler } from "../lib/path";
 import { advanceSpeed, initialSpeedState } from "../lib/carSpeed";
+import { fuelFactor, isFuelWarning } from "../lib/fuel";
 import {
   selectAgent,
   useAgentList,
@@ -23,6 +24,7 @@ const CY = TRACK_HEIGHT / 2;
 const FIT_W = 1080;
 const FIT_H = 600;
 const LAP_SECONDS = 28;
+const BLINK_RATE = 8; // warning-light pulse speed (~1.3 Hz)
 const PIT_T = 0.0;
 const ASPHALT_WIDTH = 28;
 const KERB_WIDTH = 32;
@@ -127,16 +129,21 @@ function Car({
   const angleRef = useRef(0);
   const wobbleRef = useRef(0);
   const speedStateRef = useRef(initialSpeedState());
+  const blinkRef = useRef(0);
+  const lightRef = useRef<Graphics>(null);
 
   const slotOffset = useMemo(() => pitOffsetFor(agent.index), [agent.index]);
   const family = modelFamily(agent.model ?? agent.requestedModel);
   const color = carTint(agent.color, agent.agentState);
   const agentState = agent.agentState;
   const activeTool = agent.activeTool;
+  const tokensUsed = agent.tokensUsed;
+  const tankCapacity = agent.tankCapacity;
 
   useTick(({ deltaMS }) => {
     const dt = deltaMS / 1000;
     const baseSpeed = 1 / LAP_SECONDS;
+    blinkRef.current += dt;
     const freeDriving =
       agentState === "EXECUTING" || agentState === "COMPLETE";
 
@@ -146,8 +153,9 @@ function Car({
         activeTool,
         dt,
       );
-      tRef.current =
-        (tRef.current + baseSpeed * speedStateRef.current.factor * dt) % 1;
+      const factor =
+        speedStateRef.current.factor * fuelFactor(tokensUsed, tankCapacity);
+      tRef.current = (tRef.current + baseSpeed * factor * dt) % 1;
       wobbleRef.current = 0;
     } else {
       // Off track (pit/coast): reset so the next out-lap starts at cruise.
@@ -180,26 +188,53 @@ function Car({
     g.x = x + perpDx;
     g.y = y + perpDy;
     g.rotation = angleRef.current + wobble;
+
+    const blinkAlpha =
+      0.25 + 0.75 * (0.5 + 0.5 * Math.sin(blinkRef.current * BLINK_RATE));
+    const light = lightRef.current;
+    if (light) {
+      const fuelLow = freeDriving && isFuelWarning(tokensUsed, tankCapacity);
+      if (fuelLow) {
+        light.visible = true;
+        light.tint = 0xf59e0b; // amber
+        light.alpha = blinkAlpha;
+        light.x = x + perpDx;
+        light.y = y + perpDy;
+      } else {
+        light.visible = false;
+      }
+    }
   });
 
   return (
-    <pixiGraphics
-      ref={graphicsRef}
-      eventMode="static"
-      cursor="pointer"
-      onPointerOver={(e: FederatedPointerEvent) =>
-        onHover({ id: agent.id, x: e.client.x, y: e.client.y })
-      }
-      onPointerMove={(e: FederatedPointerEvent) =>
-        onHover({ id: agent.id, x: e.client.x, y: e.client.y })
-      }
-      onPointerOut={() => onLeave(agent.id)}
-      onPointerTap={() => onSelect(agent.id)}
-      draw={(g) => {
-        g.clear();
-        drawCar(g, family, color);
-      }}
-    />
+    <pixiContainer>
+      <pixiGraphics
+        ref={graphicsRef}
+        eventMode="static"
+        cursor="pointer"
+        onPointerOver={(e: FederatedPointerEvent) =>
+          onHover({ id: agent.id, x: e.client.x, y: e.client.y })
+        }
+        onPointerMove={(e: FederatedPointerEvent) =>
+          onHover({ id: agent.id, x: e.client.x, y: e.client.y })
+        }
+        onPointerOut={() => onLeave(agent.id)}
+        onPointerTap={() => onSelect(agent.id)}
+        draw={(g) => {
+          g.clear();
+          drawCar(g, family, color);
+        }}
+      />
+      <pixiGraphics
+        ref={lightRef}
+        eventMode="none"
+        visible={false}
+        draw={(g) => {
+          g.clear();
+          g.circle(0, 0, 3).fill(0xffffff);
+        }}
+      />
+    </pixiContainer>
   );
 }
 
